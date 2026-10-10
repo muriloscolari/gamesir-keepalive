@@ -1,0 +1,12 @@
+[Unit]
+Description=GameSir Controller Keepalive Service
+After=default.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/gamesir-keepalive.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target
