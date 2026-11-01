@@ -12,9 +12,15 @@ echo -e "${BLUE}==========================================${NC}"
 echo -e "${BLUE}  GameSir Controller Keepalive Installer  ${NC}"
 echo -e "${BLUE}==========================================${NC}"
 
-# Verificar se python3 está disponível
-if ! command -v python3 &> /dev/null; then
-    echo -e "${RED}[ERRO] Python 3 não foi encontrado. Por favor, instale o python3 primeiro.${NC}"
+# Verificar compilador C (gcc ou clang)
+COMPILER=""
+if command -v gcc &> /dev/null; then
+    COMPILER="gcc"
+elif command -v clang &> /dev/null; then
+    COMPILER="clang"
+else
+    echo -e "${RED}[ERRO] Compilador C (gcc ou clang) não foi encontrado.${NC}"
+    echo -e "${RED}Por favor, instale com: sudo pacman -S gcc make (no Arch/CachyOS)${NC}"
     exit 1
 fi
 
@@ -22,13 +28,18 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BIN_DIR="$HOME/.local/bin"
 SYSTEMD_USER_DIR="$HOME/.config/systemd/user"
 
+echo -e "${YELLOW}[*] Compilando executável nativo em C ($COMPILER)...${NC}"
+make -C "$SCRIPT_DIR" CC="$COMPILER"
+
 echo -e "${YELLOW}[*] Criando diretórios necessários...${NC}"
 mkdir -p "$BIN_DIR"
 mkdir -p "$SYSTEMD_USER_DIR"
 
-echo -e "${YELLOW}[*] Instalando script executável em $BIN_DIR...${NC}"
-cp "$SCRIPT_DIR/gamesir-keepalive.py" "$BIN_DIR/gamesir-keepalive.py"
-chmod +x "$BIN_DIR/gamesir-keepalive.py"
+echo -e "${YELLOW}[*] Instalando binário em $BIN_DIR...${NC}"
+install -m 755 "$SCRIPT_DIR/gamesir-keepalive" "$BIN_DIR/gamesir-keepalive"
+
+# Remover versão antiga em python caso exista
+rm -f "$BIN_DIR/gamesir-keepalive.py"
 
 echo -e "${YELLOW}[*] Instalando arquivo de serviço do systemd em $SYSTEMD_USER_DIR...${NC}"
 cp "$SCRIPT_DIR/gamesir-keepalive.service" "$SYSTEMD_USER_DIR/gamesir-keepalive.service"
@@ -36,8 +47,9 @@ cp "$SCRIPT_DIR/gamesir-keepalive.service" "$SYSTEMD_USER_DIR/gamesir-keepalive.
 echo -e "${YELLOW}[*] Recarregando daemon do systemd de usuário...${NC}"
 systemctl --user daemon-reload
 
-echo -e "${YELLOW}[*] Ativando e iniciando o serviço...${NC}"
-systemctl --user enable --now gamesir-keepalive.service
+echo -e "${YELLOW}[*] Ativando e reiniciando o serviço...${NC}"
+systemctl --user enable gamesir-keepalive.service
+systemctl --user restart gamesir-keepalive.service
 
 echo -e "${GREEN}==========================================${NC}"
 echo -e "${GREEN}  Instalação concluída com sucesso!      ${NC}"

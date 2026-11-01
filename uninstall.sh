@@ -11,6 +11,7 @@ systemctl --user stop gamesir-keepalive.service 2>/dev/null || true
 systemctl --user disable gamesir-keepalive.service 2>/dev/null || true
 
 echo -e "${YELLOW}[*] Removendo arquivos instalados...${NC}"
+rm -f "$HOME/.local/bin/gamesir-keepalive"
 rm -f "$HOME/.local/bin/gamesir-keepalive.py"
 rm -f "$HOME/.config/systemd/user/gamesir-keepalive.service"
 
