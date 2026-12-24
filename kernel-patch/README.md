@@ -9,17 +9,20 @@ Testes controlados no hardware real (`3537:1093`, `bcdDevice 1.93`) com `usbmon`
 2. Enviar apenas o pacote de controle *magic message* (`bRequest 0x01`, `wValue 0x0100`) e o comando de LED **não** evita o reset.
 3. Manter `xpad->irq_in` submetido continuamente mantém o controle estável indefinidamente mesmo sem nenhum leitor em userspace; cancelar `xpad->irq_in` (`xpad_close()`) volta a causar o disconnect ~2 segundos depois.
 
-## O que o patch faz
+## O que os patches fazem
 
-Arquivo: `0001-Input-xpad-add-GameSir-Tegenaria-Lite-and-always-pol.patch`
+Os patches upstream foram separados por subsistema (conforme revisão da Sashiko AI no `kernel.org`), ambos validados com `scripts/checkpatch.pl --strict` (**0 errors, 0 warnings, 0 checks**):
 
-- Adiciona `{ 0x3537, 0x1093, "GameSir Tegenaria Lite", 0, XTYPE_XBOX360, FLAG_ALWAYS_POLL }` à tabela `xpad_device[]`.
-- Introduz `FLAG_ALWAYS_POLL` (`BIT(1)`) e `bool always_poll` em `struct usb_xpad`, espelhando o ciclo de vida já usado pelo `XTYPE_XBOX360W`:
-  - Omite `input_dev->open`/`close` (não liga/desliga `irq_in` conforme processos abrem/fecham o evdev).
-  - Inicia o polling em `xpad_probe()` e `xpad_resume()`.
-  - Encerra o polling com segurança em `xpad_disconnect()` (antes de `xpad_deinit_input()`) e `xpad_suspend()`.
+1. **`0001-Input-xpad-add-GameSir-Tegenaria-Lite-support-v2.patch`** (`drivers/input/joystick/xpad.c`):
+   - Adiciona `{ 0x3537, 0x1093, "GameSir Tegenaria Lite", 0, XTYPE_XBOX360, FLAG_ALWAYS_POLL }` à tabela `xpad_device[]`.
+   - Introduz `FLAG_ALWAYS_POLL` (`BIT(1)`) e `bool always_poll` em `struct usb_xpad`, espelhando o ciclo de vida já usado pelo `XTYPE_XBOX360W`:
+     - Omite `input_dev->open`/`close` (não liga/desliga `irq_in` conforme processos abrem/fecham o evdev).
+     - Inicia o polling em `xpad_probe()` e `xpad_resume()`.
+     - Encerra o polling com segurança em `xpad_disconnect()` (antes de `xpad_deinit_input()`) e `xpad_suspend()`.
+2. **`0001-USB-quirks-add-USB_QUIRK_RESET_RESUME-for-GameSir-Te.patch`** (`drivers/usb/core/quirks.c`):
+   - Adiciona `USB_QUIRK_RESET_RESUME` para `0x3537:0x1093`, resolvendo o travamento do firmware do controle após suspend/resume (S3).
 
-Validado com `scripts/checkpatch.pl --strict`: **0 errors, 0 warnings, 0 checks**.
+*(Nota: o arquivo local `xpad.c` usado pelo DKMS inclui também `FLAG_RESET_RESUME` temporariamente para que o suspend/resume já funcione imediatamente sem precisar recompilar o `usbcore` do kernel da distro.)*
 
 ## Como compilar e carregar localmente
 
@@ -47,12 +50,23 @@ sudo ./kernel-patch/uninstall-dkms.sh
 
 ## Submissão upstream ao kernel Linux
 
-O patch `0001-Input-xpad-add-GameSir-Tegenaria-Lite-and-always-pol.patch` foi gerado em formato `git format-patch` sobre `drivers/input/joystick/xpad.c` da árvore mainline e pode ser enviado diretamente para a lista `linux-input`:
+Os patches foram submetidos oficialmente para revisão nas listas do kernel Linux:
+
+- **Input (`xpad` v2):** `https://lore.kernel.org/linux-input/20261224191356.165902-1-murilo.v.scolari@gmail.com/`
+- **USB Core (`quirks`):** `https://lore.kernel.org/linux-usb/20261224191407.166240-1-murilo.v.scolari@gmail.com/`
+
+Comandos `git send-email` usados:
 
 ```bash
 git send-email \
   --to="Dmitry Torokhov <dmitry.torokhov@gmail.com>" \
   --cc="linux-input@vger.kernel.org" \
   --cc="linux-kernel@vger.kernel.org" \
-  kernel-patch/0001-Input-xpad-add-GameSir-Tegenaria-Lite-and-always-pol.patch
+  kernel-patch/0001-Input-xpad-add-GameSir-Tegenaria-Lite-support-v2.patch
+
+git send-email \
+  --to="Greg Kroah-Hartman <gregkh@linuxfoundation.org>" \
+  --cc="linux-usb@vger.kernel.org" \
+  --cc="linux-kernel@vger.kernel.org" \
+  kernel-patch/0001-USB-quirks-add-USB_QUIRK_RESET_RESUME-for-GameSir-Te.patch
 ```

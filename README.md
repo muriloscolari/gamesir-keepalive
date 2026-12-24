@@ -48,12 +48,13 @@ modinfo -n xpad
 sudo ./kernel-patch/uninstall-dkms.sh
 ```
 
-### Patch oficial para o Kernel Linux (upstream)
+### Patches oficiais para o Kernel Linux (upstream)
 
-O patch pronto para submissão à lista `linux-input@vger.kernel.org` (validado com `checkpatch.pl --strict`: **0 errors, 0 warnings**) está em:
-- [kernel-patch/0001-Input-xpad-add-GameSir-Tegenaria-Lite-and-always-pol.patch](kernel-patch/0001-Input-xpad-add-GameSir-Tegenaria-Lite-and-always-pol.patch)
+Os patches submetidos às listas oficiais do kernel Linux (ambos validados com `checkpatch.pl --strict`: **0 errors, 0 warnings**) estão em:
+- **Input (`xpad`):** [kernel-patch/0001-Input-xpad-add-GameSir-Tegenaria-Lite-support-v2.patch](kernel-patch/0001-Input-xpad-add-GameSir-Tegenaria-Lite-support-v2.patch) (`linux-input`)
+- **USB Core (`quirks`):** [kernel-patch/0001-USB-quirks-add-USB_QUIRK_RESET_RESUME-for-GameSir-Te.patch](kernel-patch/0001-USB-quirks-add-USB_QUIRK_RESET_RESUME-for-GameSir-Te.patch) (`linux-usb`)
 
-Veja detalhes técnicos e comandos de `git send-email` em [kernel-patch/README.md](kernel-patch/README.md).
+Veja detalhes técnicos e links das threads em [kernel-patch/README.md](kernel-patch/README.md).
 
 ---
 
