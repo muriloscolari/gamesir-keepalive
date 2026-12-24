@@ -1,12 +1,10 @@
-From a4eb5e0423dbfae8158a4e56ac7da246402dc5dc Mon Sep 17 00:00:00 2001
+From f91677f43e27a5cdf1ef96928cefe143ca95ff12 Mon Sep 17 00:00:00 2001
 From: Murilo Scolari <contato@muriloscolari.me>
-Date: Thu, 24 Dec 2026 14:43:09 -0300
-Subject: [PATCH] Input: xpad - add GameSir Tegenaria Lite and always-poll
- quirk
+Date: Thu, 24 Dec 2026 15:09:32 -0300
+Subject: [PATCH] Input: xpad - add GameSir Tegenaria Lite support
 
 Add the GameSir Tegenaria Lite wired controller (0x3537:0x1093) to
-xpad_device[] and introduce FLAG_ALWAYS_POLL for devices whose firmware
-requires continuous polling of the interrupt IN endpoint.
+xpad_device[] and introduce FLAG_ALWAYS_POLL and FLAG_RESET_RESUME.
 
 Unlike standard Xbox 360 controllers, the GameSir Tegenaria Lite firmware
 resets its USB stack and enters a disconnect/reconnect loop every ~2-3
@@ -19,6 +17,10 @@ seconds whenever the host stops polling the interrupt IN endpoint
 - Killing xpad->irq_in (as happens in xpad_close()) triggers a USB
   disconnect ~2 seconds later.
 
+In addition, after system suspend/resume (S3), the controller stops
+sending interrupt IN reports on both interfaces unless a USB port reset is
+performed on resume, so set USB_QUIRK_RESET_RESUME via FLAG_RESET_RESUME.
+
 When FLAG_ALWAYS_POLL is set, mirror the XTYPE_XBOX360W lifecycle for the
 interrupt IN URB: omit input_dev->open/close callbacks, start polling in
 xpad_probe() and xpad_resume(), and stop polling in xpad_disconnect() and
@@ -26,30 +28,32 @@ xpad_suspend().
 
 Signed-off-by: Murilo Scolari <contato@muriloscolari.me>
 ---
- drivers/input/joystick/xpad.c | 26 +++++++++++++++++++++++++-
- 1 file changed, 25 insertions(+), 1 deletion(-)
+ drivers/input/joystick/xpad.c | 35 ++++++++++++++++++++++++++++++++++-
+ 1 file changed, 34 insertions(+), 1 deletion(-)
 
 diff --git a/drivers/input/joystick/xpad.c b/drivers/input/joystick/xpad.c
-index 969f6b5..638d7f0 100644
+index 969f6b5..caee38b 100644
 --- a/drivers/input/joystick/xpad.c
 +++ b/drivers/input/joystick/xpad.c
-@@ -72,6 +72,7 @@
+@@ -72,6 +72,8 @@
  #define PKT_XBE2_FW_5_11    4
  
  #define FLAG_DELAY_INIT BIT(0)
 +#define FLAG_ALWAYS_POLL BIT(1)
++#define FLAG_RESET_RESUME BIT(2)
  
  static bool dpad_to_buttons;
  module_param(dpad_to_buttons, bool, S_IRUGO);
-@@ -414,6 +415,7 @@ static const struct xpad_device {
+@@ -414,6 +416,8 @@ static const struct xpad_device {
  	{ 0x3537, 0x100f, "GameSir Nova 2 Lite", 0, XTYPE_XBOX360 },
  	{ 0x3537, 0x1010, "GameSir G7 SE", 0, XTYPE_XBOXONE },
  	{ 0x3537, 0x1040, "GameSir Nova Lite", 0, XTYPE_XBOX360 },
-+	{ 0x3537, 0x1093, "GameSir Tegenaria Lite", 0, XTYPE_XBOX360, FLAG_ALWAYS_POLL },
++	{ 0x3537, 0x1093, "GameSir Tegenaria Lite", 0, XTYPE_XBOX360,
++	  FLAG_ALWAYS_POLL | FLAG_RESET_RESUME },
  	{ 0x3537, 0x109c, "GameSir G7 Pro", MAP_SHARE_BUTTON, XTYPE_XBOXONE },
  	{ 0x3651, 0x1000, "CRKD SG", 0, XTYPE_XBOX360 },
  	{ 0x366c, 0x0005, "ByoWave Proteus Controller", MAP_SHARE_BUTTON, XTYPE_XBOXONE, FLAG_DELAY_INIT },
-@@ -799,6 +801,7 @@ struct usb_xpad {
+@@ -799,6 +803,7 @@ struct usb_xpad {
  	time64_t mode_btn_down_ts;
  	bool delay_init;		/* init packets should be delayed */
  	bool delayed_init_done;
@@ -57,7 +61,7 @@ index 969f6b5..638d7f0 100644
  };
  
  static int xpad_init_input(struct usb_xpad *xpad);
-@@ -1972,7 +1975,7 @@ static int xpad_init_input(struct usb_xpad *xpad)
+@@ -1972,7 +1977,7 @@ static int xpad_init_input(struct usb_xpad *xpad)
  
  	input_set_drvdata(input_dev, xpad);
  
@@ -66,16 +70,25 @@ index 969f6b5..638d7f0 100644
  		input_dev->open = xpad_open;
  		input_dev->close = xpad_close;
  	}
-@@ -2103,6 +2106,8 @@ static int xpad_probe(struct usb_interface *intf, const struct usb_device_id *id
+@@ -2065,6 +2070,7 @@ static int xpad_probe(struct usb_interface *intf, const struct usb_device_id *id
+ 	struct usb_device *udev = interface_to_usbdev(intf);
+ 	struct usb_xpad *xpad;
+ 	struct usb_endpoint_descriptor *ep_irq_in, *ep_irq_out;
++	bool reset_resume;
+ 	int i, error;
+ 
+ 	if (intf->cur_altsetting->desc.bNumEndpoints != 2)
+@@ -2103,6 +2109,9 @@ static int xpad_probe(struct usb_interface *intf, const struct usb_device_id *id
  	xpad->name = xpad_device[i].name;
  	if (xpad_device[i].flags & FLAG_DELAY_INIT)
  		xpad->delay_init = true;
 +	if (xpad_device[i].flags & FLAG_ALWAYS_POLL)
 +		xpad->always_poll = true;
++	reset_resume = xpad_device[i].flags & FLAG_RESET_RESUME;
  
  	xpad->packet_type = PKT_XB;
  	INIT_WORK(&xpad->work, xpad_presence_work);
-@@ -2225,9 +2230,21 @@ static int xpad_probe(struct usb_interface *intf, const struct usb_device_id *id
+@@ -2225,9 +2234,26 @@ static int xpad_probe(struct usb_interface *intf, const struct usb_device_id *id
  		error = xpad_init_input(xpad);
  		if (error)
  			goto err_deinit_output;
@@ -90,14 +103,19 @@ index 969f6b5..638d7f0 100644
 +				goto err_deinit_input;
 +		}
  	}
++
++	if (reset_resume)
++		udev->quirks |= USB_QUIRK_RESET_RESUME;
++
  	return 0;
  
 +err_deinit_input:
 +	xpad_deinit_input(xpad);
++	xpad_stop_output(xpad);
  err_deinit_output:
  	xpad_deinit_output(xpad);
  err_free_in_urb:
-@@ -2245,6 +2262,8 @@ static void xpad_disconnect(struct usb_interface *intf)
+@@ -2245,6 +2271,8 @@ static void xpad_disconnect(struct usb_interface *intf)
  
  	if (xpad->xtype == XTYPE_XBOX360W)
  		xpad360w_stop_input(xpad);
@@ -106,7 +124,7 @@ index 969f6b5..638d7f0 100644
  
  	xpad_deinit_input(xpad);
  
-@@ -2286,6 +2305,8 @@ static int xpad_suspend(struct usb_interface *intf, pm_message_t message)
+@@ -2286,6 +2314,8 @@ static int xpad_suspend(struct usb_interface *intf, pm_message_t message)
  		 */
  		if (auto_poweroff && xpad->pad_present)
  			xpad360w_poweroff_controller(xpad);
@@ -115,7 +133,7 @@ index 969f6b5..638d7f0 100644
  	} else {
  		guard(mutex)(&input->mutex);
  
-@@ -2307,6 +2328,9 @@ static int xpad_resume(struct usb_interface *intf)
+@@ -2307,6 +2337,9 @@ static int xpad_resume(struct usb_interface *intf)
  	if (xpad->xtype == XTYPE_XBOX360W)
  		return xpad360w_start_input(xpad);
  
