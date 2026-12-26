@@ -2049,6 +2049,10 @@ static int xpad_init_input(struct usb_xpad *xpad)
 	if (error)
 		goto err_destroy_ff;
 
+	error = input_register_device(xpad->dev);
+	if (error)
+		goto err_disconnect_led;
+
 	if (xpad->xtype != XTYPE_XBOX360W &&
 	    (xpad->flags & FLAG_ALWAYS_POLL)) {
 		/*
@@ -2057,20 +2061,17 @@ static int xpad_init_input(struct usb_xpad *xpad)
 		 */
 		error = xpad_start_input(xpad);
 		if (error)
-			goto err_disconnect_led;
+			goto err_unregister_input;
 	}
-
-	error = input_register_device(xpad->dev);
-	if (error)
-		goto err_stop_input;
 
 	xpad->input_created = true;
 	return 0;
 
-err_stop_input:
-	if (xpad->xtype != XTYPE_XBOX360W &&
-	    (xpad->flags & FLAG_ALWAYS_POLL))
-		xpad_stop_input(xpad);
+err_unregister_input:
+	xpad_led_disconnect(xpad);
+	input_unregister_device(input_dev);
+	return error;
+
 err_disconnect_led:
 	xpad_led_disconnect(xpad);
 err_destroy_ff:
