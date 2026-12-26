@@ -13,13 +13,14 @@ Testes controlados no hardware real (`3537:1093`, `bcdDevice 1.93`) com `usbmon`
 
 Os patches upstream foram separados por subsistema (conforme revisão da Sashiko AI no `kernel.org`), ambos validados com `scripts/checkpatch.pl --strict` (**0 errors, 0 warnings, 0 checks**):
 
-1. **`0001-Input-xpad-add-GameSir-Tegenaria-Lite-support-v4.patch`** (`drivers/input/joystick/xpad.c`):
+1. **`0001-Input-xpad-add-GameSir-Tegenaria-Lite-support-v5.patch`** (`drivers/input/joystick/xpad.c`):
    - Adiciona `{ 0x3537, 0x1093, "GameSir Tegenaria Lite", 0, XTYPE_XBOX360, FLAG_ALWAYS_POLL }` à tabela `xpad_device[]`.
    - Armazena `u8 flags` diretamente em `struct usb_xpad` (convertendo também `delay_init` para `FLAG_DELAY_INIT`, conforme revisão de Dmitry Torokhov).
    - Introduz `FLAG_ALWAYS_POLL` (`BIT(1)`):
      - Omite `input_dev->open`/`close` em `xpad_init_input()`.
-     - Inicia o polling em `xpad_init_input()` logo **após** `input_register_device()` (com rollback `input_unregister_device()` em caso de falha, evitando `NULL` deref em `dev->absinfo` e data race em `evbit`/`keybit` apontados pela Sashiko) e em `xpad_resume()`.
+     - Inicia o polling em `xpad_init_input()` logo **após** `input_register_device()` (com rollback `input_unregister_device()` em caso de falha) e em `xpad_resume()`.
      - Encerra o polling com segurança em `xpad_deinit_input()` (antes de `input_unregister_device()`) e `xpad_suspend()`.
+     - Chama `xpad_stop_output(xpad)` antes de `xpad_deinit_output(xpad)` no caminho de erro do `xpad_probe()`, evitando UAF do URB de saída (`irq_out`).
 2. **`0001-USB-quirks-add-USB_QUIRK_RESET_RESUME-for-GameSir-Te.patch`** (`drivers/usb/core/quirks.c`):
    - Adiciona `USB_QUIRK_RESET_RESUME` para `0x3537:0x1093`, resolvendo o travamento do firmware do controle após suspend/resume (S3).
 
@@ -53,7 +54,7 @@ sudo ./kernel-patch/uninstall-dkms.sh
 
 Os patches foram submetidos oficialmente para revisão nas listas do kernel Linux:
 
-- **Input (`xpad` v4):** `https://lore.kernel.org/linux-input/20261226180540.67453-1-murilo.v.scolari@gmail.com/`
+- **Input (`xpad` v5):** `https://lore.kernel.org/linux-input/20261226182055.78294-1-murilo.v.scolari@gmail.com/`
 - **USB Core (`quirks`):** `https://lore.kernel.org/linux-usb/20261224191407.166240-1-murilo.v.scolari@gmail.com/`
 
 Comandos `git send-email` usados:
@@ -63,7 +64,7 @@ git send-email \
   --to="Dmitry Torokhov <dmitry.torokhov@gmail.com>" \
   --cc="linux-input@vger.kernel.org" \
   --cc="linux-kernel@vger.kernel.org" \
-  kernel-patch/0001-Input-xpad-add-GameSir-Tegenaria-Lite-support-v4.patch
+  kernel-patch/0001-Input-xpad-add-GameSir-Tegenaria-Lite-support-v5.patch
 
 git send-email \
   --to="Greg Kroah-Hartman <gregkh@linuxfoundation.org>" \
