@@ -52,7 +52,7 @@ sudo ./kernel-patch/uninstall-dkms.sh
 
 Status dos patches submetidos ao kernel Linux:
 - **Input (`xpad` v3 — ✅ Aceito e aplicado por Dmitry Torokhov em `dtor/input`):** [kernel-patch/0001-Input-xpad-add-GameSir-Tegenaria-Lite-support-v3.patch](kernel-patch/0001-Input-xpad-add-GameSir-Tegenaria-Lite-support-v3.patch)
-- **Input (`xpad` fix — ⏳ Enviado a `linux-input`):** [kernel-patch/0001-Input-xpad-stop-output-URB-on-probe-error-path.patch](kernel-patch/0001-Input-xpad-stop-output-URB-on-probe-error-path.patch)
+- **Input (`xpad` UAF fix — ✅ Aceito e aplicado em `dtor/input` + `Cc: stable`):** [kernel-patch/0001-Input-xpad-stop-output-URB-on-probe-error-path.patch](kernel-patch/0001-Input-xpad-stop-output-URB-on-probe-error-path.patch)
 - **USB Core (`quirks` — ⏳ Enviado a `linux-usb`, aprovado pela Sashiko):** [kernel-patch/0001-USB-quirks-add-USB_QUIRK_RESET_RESUME-for-GameSir-Te.patch](kernel-patch/0001-USB-quirks-add-USB_QUIRK_RESET_RESUME-for-GameSir-Te.patch)
 
 Veja detalhes técnicos e links das threads em [kernel-patch/README.md](kernel-patch/README.md).

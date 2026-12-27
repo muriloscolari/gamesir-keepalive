@@ -17,8 +17,8 @@ Os patches upstream foram divididos por subsistema:
    - Adiciona `{ 0x3537, 0x1093, "GameSir Tegenaria Lite", 0, XTYPE_XBOX360, FLAG_ALWAYS_POLL }` à tabela `xpad_device[]`.
    - Armazena `u8 flags` diretamente em `struct usb_xpad` (convertendo também `delay_init` para `FLAG_DELAY_INIT`).
    - Introduz `FLAG_ALWAYS_POLL` (`BIT(1)`): omite `input_dev->open`/`close`, inicia o polling em `xpad_init_input()` e `xpad_resume()`, e encerra em `xpad_deinit_input()` e `xpad_suspend()`.
-2. **`0001-Input-xpad-stop-output-URB-on-probe-error-path.patch`** (`drivers/input/joystick/xpad.c`) — **⏳ Enviado a `linux-input`**:
-   - Corrige bug pré-existente desde 2015 (`Fixes: 4220f7db1e42`) chamando `xpad_stop_output(xpad)` antes de `xpad_deinit_output(xpad)` no caminho de erro do `xpad_probe()`, evitando UAF do URB `irq_out`.
+2. **`0001-Input-xpad-stop-output-URB-on-probe-error-path.patch`** (`drivers/input/joystick/xpad.c`) — **✅ Aceito e aplicado por Dmitry Torokhov em `dtor/input` (`Fixes: 4994cd8dadcf`, `Cc: stable`)**:
+   - Corrige bug pré-existente desde 2007 chamando `xpad_stop_output(xpad)` antes de `xpad_deinit_output(xpad)` no caminho de erro do `xpad_probe()`, evitando UAF do URB `irq_out`.
 3. **`0001-USB-quirks-add-USB_QUIRK_RESET_RESUME-for-GameSir-Te.patch`** (`drivers/usb/core/quirks.c`) — **⏳ Enviado a `linux-usb`**:
    - Adiciona `USB_QUIRK_RESET_RESUME` para `0x3537:0x1093`, resolvendo o travamento do firmware do controle após suspend/resume (S3).
 
@@ -51,7 +51,7 @@ sudo ./kernel-patch/uninstall-dkms.sh
 ## Submissão upstream ao kernel Linux
 
 - **Input (`xpad` v3 — ✅ aplicado em `dtor/input`):** `https://lore.kernel.org/linux-input/20261226074602.10511-1-murilo.v.scolari@gmail.com/`
-- **Input (`xpad_stop_output` fix — ⏳ em revisão):** `https://lore.kernel.org/linux-input/20261227023030.263389-1-murilo.v.scolari@gmail.com/`
+- **Input (`xpad_stop_output` fix — ✅ aplicado em `dtor/input` + `Cc: stable`):** `https://lore.kernel.org/linux-input/20261227023030.263389-1-murilo.v.scolari@gmail.com/`
 - **USB Core (`quirks` — ⏳ em revisão):** `https://lore.kernel.org/linux-usb/20261224191407.166240-1-murilo.v.scolari@gmail.com/`
 
 Comandos `git send-email` usados:
