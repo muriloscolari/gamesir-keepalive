@@ -1,0 +1,39 @@
+From 78ea4b52f42dffe778b58a87ba877631f79edd61 Mon Sep 17 00:00:00 2001
+From: Murilo Scolari <murilo.v.scolari@gmail.com>
+Date: Sat, 26 Dec 2026 23:30:06 -0300
+Subject: [PATCH] Input: xpad - stop output URB on probe error path
+
+If xpad_init_input() fails after xpad_led_probe() has run (for instance,
+when input_register_device() or xpad_start_input() fails),
+xpad_led_probe() and xpad_led_disconnect() may have submitted
+xpad->irq_out to configure or turn off the controller LED.
+
+However, the err_deinit_output error path in xpad_probe() jumps directly
+to xpad_deinit_output() without calling xpad_stop_output() first, freeing
+xpad->irq_out, xpad->odata, and xpad while the output URB can still be in
+flight.
+
+Call xpad_stop_output(xpad) before xpad_deinit_output(xpad) in
+xpad_probe()'s error path, matching xpad_disconnect().
+
+Fixes: 4220f7db1e42 ("Input: xpad - workaround dead irq_out after suspend/ resume")
+Signed-off-by: Murilo Scolari <murilo.v.scolari@gmail.com>
+---
+ drivers/input/joystick/xpad.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/input/joystick/xpad.c b/drivers/input/joystick/xpad.c
+index 969f6b5..9d16c36 100644
+--- a/drivers/input/joystick/xpad.c
++++ b/drivers/input/joystick/xpad.c
+@@ -2229,6 +2229,7 @@ static int xpad_probe(struct usb_interface *intf, const struct usb_device_id *id
+ 	return 0;
+ 
+ err_deinit_output:
++	xpad_stop_output(xpad);
+ 	xpad_deinit_output(xpad);
+ err_free_in_urb:
+ 	usb_free_urb(xpad->irq_in);
+-- 
+2.98.0
+

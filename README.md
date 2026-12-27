@@ -48,11 +48,12 @@ modinfo -n xpad
 sudo ./kernel-patch/uninstall-dkms.sh
 ```
 
-### Patches oficiais para o Kernel Linux (upstream)
+### Patches oficiais no Kernel Linux (upstream)
 
-Os patches submetidos às listas oficiais do kernel Linux (ambos validados com `checkpatch.pl --strict`: **0 errors, 0 warnings**) estão em:
-- **Input (`xpad` v5):** [kernel-patch/0001-Input-xpad-add-GameSir-Tegenaria-Lite-support-v5.patch](kernel-patch/0001-Input-xpad-add-GameSir-Tegenaria-Lite-support-v5.patch) (`linux-input`)
-- **USB Core (`quirks`):** [kernel-patch/0001-USB-quirks-add-USB_QUIRK_RESET_RESUME-for-GameSir-Te.patch](kernel-patch/0001-USB-quirks-add-USB_QUIRK_RESET_RESUME-for-GameSir-Te.patch) (`linux-usb`)
+Status dos patches submetidos ao kernel Linux:
+- **Input (`xpad` v3 — ✅ Aceito e aplicado por Dmitry Torokhov em `dtor/input`):** [kernel-patch/0001-Input-xpad-add-GameSir-Tegenaria-Lite-support-v3.patch](kernel-patch/0001-Input-xpad-add-GameSir-Tegenaria-Lite-support-v3.patch)
+- **Input (`xpad` fix — ⏳ Enviado a `linux-input`):** [kernel-patch/0001-Input-xpad-stop-output-URB-on-probe-error-path.patch](kernel-patch/0001-Input-xpad-stop-output-URB-on-probe-error-path.patch)
+- **USB Core (`quirks` — ⏳ Enviado a `linux-usb`, aprovado pela Sashiko):** [kernel-patch/0001-USB-quirks-add-USB_QUIRK_RESET_RESUME-for-GameSir-Te.patch](kernel-patch/0001-USB-quirks-add-USB_QUIRK_RESET_RESUME-for-GameSir-Te.patch)
 
 Veja detalhes técnicos e links das threads em [kernel-patch/README.md](kernel-patch/README.md).
 

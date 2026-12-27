@@ -1,7 +1,7 @@
-From 007817e1599baa613dccb67f21dcc75517e05af8 Mon Sep 17 00:00:00 2001
+From 3596dee405b71d7a4daa510cf164be04586f76dc Mon Sep 17 00:00:00 2001
 From: Murilo Scolari <murilo.v.scolari@gmail.com>
-Date: Sat, 26 Dec 2026 15:20:04 -0300
-Subject: [PATCH v5] Input: xpad - add GameSir Tegenaria Lite support
+Date: Sat, 26 Dec 2026 04:44:17 -0300
+Subject: [PATCH v3] Input: xpad - add GameSir Tegenaria Lite support
 
 Add the GameSir Tegenaria Lite wired controller (0x3537:0x1093) to
 xpad_device[] and introduce FLAG_ALWAYS_POLL for devices whose firmware
@@ -20,31 +20,19 @@ seconds whenever the host stops polling the interrupt IN endpoint
 
 Store xpad_device[].flags directly in struct usb_xpad (converting
 delay_init to use FLAG_DELAY_INIT). When FLAG_ALWAYS_POLL is set, omit
-input_dev->open/close callbacks, start polling in xpad_init_input()
-after input_register_device() and in xpad_resume(), and stop polling in
-xpad_deinit_input() and xpad_suspend(). Also call xpad_stop_output() on
-the xpad_probe() error path before freeing the output URB.
+input_dev->open/close callbacks, start polling in xpad_init_input() and
+xpad_resume(), and stop polling in xpad_deinit_input() and
+xpad_suspend().
 
 Signed-off-by: Murilo Scolari <murilo.v.scolari@gmail.com>
 ---
-Changes in v5:
-- Call xpad_stop_output() before xpad_deinit_output() on the xpad_probe()
-  error path so an in-flight LED/output URB submitted during
-  xpad_led_probe() / xpad_led_disconnect() is stopped before freeing
-  xpad->irq_out, xpad->odata, and xpad (Sashiko).
-
-Changes in v4:
-- Call xpad_start_input() in xpad_init_input() after
-  input_register_device() succeeds (and unregister on failure) instead of
-  before it, avoiding a potential NULL dev->absinfo dereference if
-  input_alloc_absinfo() failed and an unlocked dev->evbit/keybit data race
-  during input_register_device() (Sashiko).
-
 Changes in v3:
 - Store u8 flags directly in struct usb_xpad and convert delay_init to
   check FLAG_DELAY_INIT instead of adding per-flag booleans.
-- Move xpad_start_input() into xpad_init_input() and xpad_stop_input()
-  into xpad_deinit_input() before input_unregister_device().
+- Move xpad_start_input() into xpad_init_input() before
+  input_register_device() and xpad_stop_input() into xpad_deinit_input()
+  before input_unregister_device(), leaving xpad_probe() and
+  xpad_disconnect() untouched.
 - Fold FLAG_ALWAYS_POLL checks into the existing wired branches of
   xpad_suspend() and xpad_resume().
 
@@ -53,11 +41,11 @@ Changes in v2:
   Sashiko AI review; USB_QUIRK_RESET_RESUME for 0x3537:0x1093 is submitted
   separately to drivers/usb/core/quirks.c.
 
- drivers/input/joystick/xpad.c | 39 ++++++++++++++++++++++++++++-------
- 1 file changed, 31 insertions(+), 8 deletions(-)
+ drivers/input/joystick/xpad.c | 39 +++++++++++++++++++++++++++--------
+ 1 file changed, 30 insertions(+), 9 deletions(-)
 
 diff --git a/drivers/input/joystick/xpad.c b/drivers/input/joystick/xpad.c
-index 969f6b5..b5fe127 100644
+index 969f6b5..5668d28 100644
 --- a/drivers/input/joystick/xpad.c
 +++ b/drivers/input/joystick/xpad.c
 @@ -72,6 +72,7 @@
@@ -123,9 +111,9 @@ index 969f6b5..b5fe127 100644
  		input_dev->open = xpad_open;
  		input_dev->close = xpad_close;
  	}
-@@ -2048,9 +2054,25 @@ static int xpad_init_input(struct usb_xpad *xpad)
+@@ -2044,13 +2050,28 @@ static int xpad_init_input(struct usb_xpad *xpad)
  	if (error)
- 		goto err_disconnect_led;
+ 		goto err_destroy_ff;
  
 +	if (xpad->xtype != XTYPE_XBOX360W &&
 +	    (xpad->flags & FLAG_ALWAYS_POLL)) {
@@ -135,21 +123,25 @@ index 969f6b5..b5fe127 100644
 +		 */
 +		error = xpad_start_input(xpad);
 +		if (error)
-+			goto err_unregister_input;
++			goto err_disconnect_led;
 +	}
 +
+ 	error = input_register_device(xpad->dev);
+ 	if (error)
+-		goto err_disconnect_led;
++		goto err_stop_input;
+ 
  	xpad->input_created = true;
  	return 0;
  
-+err_unregister_input:
-+	xpad_led_disconnect(xpad);
-+	input_unregister_device(input_dev);
-+	return error;
-+
++err_stop_input:
++	if (xpad->xtype != XTYPE_XBOX360W &&
++	    (xpad->flags & FLAG_ALWAYS_POLL))
++		xpad_stop_input(xpad);
  err_disconnect_led:
  	xpad_led_disconnect(xpad);
  err_destroy_ff:
-@@ -2101,8 +2123,7 @@ static int xpad_probe(struct usb_interface *intf, const struct usb_device_id *id
+@@ -2101,8 +2122,7 @@ static int xpad_probe(struct usb_interface *intf, const struct usb_device_id *id
  	xpad->mapping = xpad_device[i].mapping;
  	xpad->xtype = xpad_device[i].xtype;
  	xpad->name = xpad_device[i].name;
@@ -159,15 +151,7 @@ index 969f6b5..b5fe127 100644
  
  	xpad->packet_type = PKT_XB;
  	INIT_WORK(&xpad->work, xpad_presence_work);
-@@ -2229,6 +2250,7 @@ static int xpad_probe(struct usb_interface *intf, const struct usb_device_id *id
- 	return 0;
- 
- err_deinit_output:
-+	xpad_stop_output(xpad);
- 	xpad_deinit_output(xpad);
- err_free_in_urb:
- 	usb_free_urb(xpad->irq_in);
-@@ -2289,7 +2311,8 @@ static int xpad_suspend(struct usb_interface *intf, pm_message_t message)
+@@ -2289,7 +2309,8 @@ static int xpad_suspend(struct usb_interface *intf, pm_message_t message)
  	} else {
  		guard(mutex)(&input->mutex);
  
@@ -177,7 +161,7 @@ index 969f6b5..b5fe127 100644
  			xpad_stop_input(xpad);
  	}
  
-@@ -2309,7 +2332,7 @@ static int xpad_resume(struct usb_interface *intf)
+@@ -2309,7 +2330,7 @@ static int xpad_resume(struct usb_interface *intf)
  
  	guard(mutex)(&input->mutex);
  

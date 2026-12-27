@@ -11,17 +11,15 @@ Testes controlados no hardware real (`3537:1093`, `bcdDevice 1.93`) com `usbmon`
 
 ## O que os patches fazem
 
-Os patches upstream foram separados por subsistema (conforme revisão da Sashiko AI no `kernel.org`), ambos validados com `scripts/checkpatch.pl --strict` (**0 errors, 0 warnings, 0 checks**):
+Os patches upstream foram divididos por subsistema:
 
-1. **`0001-Input-xpad-add-GameSir-Tegenaria-Lite-support-v5.patch`** (`drivers/input/joystick/xpad.c`):
+1. **`0001-Input-xpad-add-GameSir-Tegenaria-Lite-support-v3.patch`** (`drivers/input/joystick/xpad.c`) — **✅ Aceito e aplicado por Dmitry Torokhov em `dtor/input`**:
    - Adiciona `{ 0x3537, 0x1093, "GameSir Tegenaria Lite", 0, XTYPE_XBOX360, FLAG_ALWAYS_POLL }` à tabela `xpad_device[]`.
-   - Armazena `u8 flags` diretamente em `struct usb_xpad` (convertendo também `delay_init` para `FLAG_DELAY_INIT`, conforme revisão de Dmitry Torokhov).
-   - Introduz `FLAG_ALWAYS_POLL` (`BIT(1)`):
-     - Omite `input_dev->open`/`close` em `xpad_init_input()`.
-     - Inicia o polling em `xpad_init_input()` logo **após** `input_register_device()` (com rollback `input_unregister_device()` em caso de falha) e em `xpad_resume()`.
-     - Encerra o polling com segurança em `xpad_deinit_input()` (antes de `input_unregister_device()`) e `xpad_suspend()`.
-     - Chama `xpad_stop_output(xpad)` antes de `xpad_deinit_output(xpad)` no caminho de erro do `xpad_probe()`, evitando UAF do URB de saída (`irq_out`).
-2. **`0001-USB-quirks-add-USB_QUIRK_RESET_RESUME-for-GameSir-Te.patch`** (`drivers/usb/core/quirks.c`):
+   - Armazena `u8 flags` diretamente em `struct usb_xpad` (convertendo também `delay_init` para `FLAG_DELAY_INIT`).
+   - Introduz `FLAG_ALWAYS_POLL` (`BIT(1)`): omite `input_dev->open`/`close`, inicia o polling em `xpad_init_input()` e `xpad_resume()`, e encerra em `xpad_deinit_input()` e `xpad_suspend()`.
+2. **`0001-Input-xpad-stop-output-URB-on-probe-error-path.patch`** (`drivers/input/joystick/xpad.c`) — **⏳ Enviado a `linux-input`**:
+   - Corrige bug pré-existente desde 2015 (`Fixes: 4220f7db1e42`) chamando `xpad_stop_output(xpad)` antes de `xpad_deinit_output(xpad)` no caminho de erro do `xpad_probe()`, evitando UAF do URB `irq_out`.
+3. **`0001-USB-quirks-add-USB_QUIRK_RESET_RESUME-for-GameSir-Te.patch`** (`drivers/usb/core/quirks.c`) — **⏳ Enviado a `linux-usb`**:
    - Adiciona `USB_QUIRK_RESET_RESUME` para `0x3537:0x1093`, resolvendo o travamento do firmware do controle após suspend/resume (S3).
 
 *(Nota: o arquivo local `xpad.c` usado pelo DKMS inclui também `FLAG_RESET_RESUME` temporariamente para que o suspend/resume já funcione imediatamente sem precisar recompilar o `usbcore` do kernel da distro.)*
@@ -52,10 +50,9 @@ sudo ./kernel-patch/uninstall-dkms.sh
 
 ## Submissão upstream ao kernel Linux
 
-Os patches foram submetidos oficialmente para revisão nas listas do kernel Linux:
-
-- **Input (`xpad` v5):** `https://lore.kernel.org/linux-input/20261226182055.78294-1-murilo.v.scolari@gmail.com/`
-- **USB Core (`quirks`):** `https://lore.kernel.org/linux-usb/20261224191407.166240-1-murilo.v.scolari@gmail.com/`
+- **Input (`xpad` v3 — ✅ aplicado em `dtor/input`):** `https://lore.kernel.org/linux-input/20261226074602.10511-1-murilo.v.scolari@gmail.com/`
+- **Input (`xpad_stop_output` fix — ⏳ em revisão):** `https://lore.kernel.org/linux-input/20261227023030.263389-1-murilo.v.scolari@gmail.com/`
+- **USB Core (`quirks` — ⏳ em revisão):** `https://lore.kernel.org/linux-usb/20261224191407.166240-1-murilo.v.scolari@gmail.com/`
 
 Comandos `git send-email` usados:
 
@@ -64,7 +61,13 @@ git send-email \
   --to="Dmitry Torokhov <dmitry.torokhov@gmail.com>" \
   --cc="linux-input@vger.kernel.org" \
   --cc="linux-kernel@vger.kernel.org" \
-  kernel-patch/0001-Input-xpad-add-GameSir-Tegenaria-Lite-support-v5.patch
+  kernel-patch/0001-Input-xpad-add-GameSir-Tegenaria-Lite-support-v3.patch
+
+git send-email \
+  --to="Dmitry Torokhov <dmitry.torokhov@gmail.com>" \
+  --cc="linux-input@vger.kernel.org" \
+  --cc="linux-kernel@vger.kernel.org" \
+  kernel-patch/0001-Input-xpad-stop-output-URB-on-probe-error-path.patch
 
 git send-email \
   --to="Greg Kroah-Hartman <gregkh@linuxfoundation.org>" \
